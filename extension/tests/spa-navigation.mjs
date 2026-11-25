@@ -25,6 +25,7 @@ const result = await build({
         export const serializeCues = () => '';
       ` };
       return { contents: `export const getSession = async () => null;
+        export const pendingTranslation = async () => null;
         export const getMe = async () => null;
         export const claimVideoAccess = () => {};
         export const login = () => {};

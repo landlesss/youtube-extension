@@ -2,8 +2,6 @@ import type { ApiErrorCode, Cue, Quota, Session } from "../types";
 import { t } from "./i18n";
 import { BACKEND_URL } from "./config";
 
-const TRANSLATION_RETRY_DELAY_MS = 2000;
-const TRANSLATION_MAX_RETRIES = 20; // ~40s of polling on 409 translation_in_progress
 
 export class ApiError extends Error {
   code: ApiErrorCode;
@@ -120,66 +118,140 @@ export async function claimVideoAccess(videoId: string, session: Session): Promi
   return parseQuota(await res.json());
 }
 
-async function translateTexts(
-  videoId: string,
-  texts: string[],
-  sourceLang: string,
-  targetLang: string,
-  session: Session,
-): Promise<{ translations: string[]; quota: Quota }> {
-  for (let attempt = 0; attempt < TRANSLATION_MAX_RETRIES; attempt++) {
-    const res = await authFetch(`/v1/videos/${encodeURIComponent(videoId)}/translations`, session, {
-      method: "POST",
-      body: JSON.stringify({ texts, sourceLang, targetLang }),
-    });
-
-    if (res.status === 409) {
-      const err = await parseErrorBody(res);
-      if (err.code === "translation_in_progress") {
-        await new Promise((resolve) => setTimeout(resolve, TRANSLATION_RETRY_DELAY_MS));
-        continue;
-      }
-      throw err;
-    }
-
-    if (!res.ok) throw await parseErrorBody(res);
-
-    const body = (await res.json()) as { translations: string[] } & Record<string, unknown>;
-
-    // If the backend drops a line, every cue after it would silently shift
-    // onto the wrong translation (index i no longer matches). Fail loudly
-    // instead of shipping misaligned subtitles.
-    if (body.translations.length !== texts.length) {
-      throw new ApiError(
-        "unknown",
-        `Translation count mismatch: sent ${texts.length}, got ${body.translations.length}`,
-      );
-    }
-
-    return { translations: body.translations, quota: parseQuota(body) };
-  }
-  throw new ApiError("translation_in_progress", t("translationBusyError"));
+export interface TranslationProgress {
+  original: Cue[];
+  translated: Cue[];
+  completed: number;
+  total: number;
+}
+interface TranslationJob {
+  statusUrl?: string;
+  videoId: string;
+  sourceLang: string;
+  targetLang: string;
+  cues: Cue[];
 }
 
-// Translates every cue's text for a video in a single request — the backend
-// now does its own internal batching against the LLM, so the client no
-// longer splits long videos into multiple HTTP calls.
+// Scope jobs to the server identity, never to the rotating JWT or guest secret.
+function translationOwner(session: Session): string {
+  try {
+    const payload = JSON.parse(atob(session.token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    if (typeof payload.sub === "string") return payload.sub;
+  } catch { /* An invalid JWT will be rejected by the server. */ }
+  throw new ApiError("unauthorized", t("sessionExpiredError"));
+}
+function jobKey(videoId: string, session: Session): string {
+  return `translationV2:${translationOwner(session)}:${videoId}`;
+}
+export async function pendingTranslation(videoId: string, session: Session): Promise<TranslationJob | null> {
+  const key = jobKey(videoId, session);
+  return (await chrome.storage.local.get(key))[key] ?? null;
+}
+
 export async function translateAllCues(
   videoId: string,
   cues: Cue[],
   sourceLang: string,
   targetLang: string,
   session: Session,
+  onProgress?: (progress: TranslationProgress) => void,
+  isCurrent: () => boolean = () => true,
 ): Promise<{ cues: Cue[]; quota: Quota }> {
-  const result = await translateTexts(
-    videoId,
-    cues.map((c) => c.text),
-    sourceLang,
-    targetLang,
-    session,
-  );
-  const translated = cues.map((cue, i) => ({ ...cue, text: result.translations[i] ?? cue.text }));
-  return { cues: translated, quota: result.quota };
+  const key = jobKey(videoId, session);
+  let job = await pendingTranslation(videoId, session);
+  const matches = job && job.sourceLang === sourceLang && job.targetLang === targetLang &&
+    JSON.stringify(job.cues) === JSON.stringify(cues);
+  if (!matches) {
+    job = { videoId, cues, sourceLang, targetLang };
+    // Save the intent before POST: if its response is lost, replay is idempotent.
+    await chrome.storage.local.set({ [key]: job });
+  }
+  const activeJob = job!;
+  const checkCurrent = async () => {
+    if (!isCurrent()) throw new Error("Translation selection changed");
+    const current = await getSession();
+    if (!current || translationOwner(current) !== translationOwner(session)) {
+      throw new ApiError("unauthorized", t("sessionExpiredError"));
+    }
+  };
+  const request = async (path: string, init: RequestInit = {}) => {
+    await checkCurrent();
+    let res = await authFetch(path, session, init);
+    if (res.status === 403) {
+      const error = await parseErrorBody(res.clone());
+      if (error.code === "access_required") {
+        await claimVideoAccess(videoId, session);
+        res = await authFetch(path, session, init);
+      }
+    }
+    return res;
+  };
+  if (!activeJob.statusUrl) {
+    let res: Response | undefined;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        res = await request(`/v2/videos/${encodeURIComponent(videoId)}/translations`, {
+          method: "POST", body: JSON.stringify({ texts: cues.map(cue => cue.text), sourceLang, targetLang }),
+        });
+        if (res.status < 500 || attempt === 2) break;
+      } catch (err) {
+        if (err instanceof ApiError || !isCurrent() || attempt === 2) throw err;
+      }
+      await new Promise(resolve => setTimeout(resolve, 1500));
+    }
+    if (!res) throw new ApiError("unknown", "Translation submission unavailable");
+    if (!res.ok) throw await parseErrorBody(res);
+    const body = await res.json();
+    if (typeof body.statusUrl !== "string" || !/^\/v2\/translations\/[a-zA-Z0-9-]+$/.test(body.statusUrl) || body.total !== cues.length) {
+      throw new ApiError("unknown", "Invalid translation job response");
+    }
+    activeJob.statusUrl = body.statusUrl;
+    await chrome.storage.local.set({ [key]: activeJob });
+  }
+  const lines = new Map<number, string>();
+  let cursor = 0;
+  let retries = 0;
+  while (true) {
+    await checkCurrent();
+    let res: Response;
+    try {
+      res = await request(`${activeJob.statusUrl}?cursor=${cursor}`);
+      if (res.status >= 500) throw new Error(`Translation service (${res.status})`);
+    } catch (err) {
+      if (err instanceof ApiError || !isCurrent() || ++retries > 5) throw err;
+      await new Promise(resolve => setTimeout(resolve, Math.min(1500 * retries, 10000)));
+      continue;
+    }
+    if (!res.ok) {
+      if (res.status === 404) await chrome.storage.local.remove(key);
+      throw await parseErrorBody(res);
+    }
+    const body = await res.json() as {
+      status: "running" | "done" | "failed"; total: number;
+      translations: Array<{ index: number; text: string }>; nextCursor: number; errorCode: ApiErrorCode | null;
+    };
+    if (body.total !== cues.length || !Array.isArray(body.translations) ||
+        !Number.isInteger(body.nextCursor) || body.nextCursor < cursor ||
+        !["running", "done", "failed"].includes(body.status) ||
+        body.translations.some(line => !Number.isInteger(line.index) || line.index < 0 || line.index >= cues.length || typeof line.text !== "string")) {
+      throw new ApiError("unknown", "Invalid translation progress response");
+    }
+    await checkCurrent();
+    for (const line of body.translations) lines.set(line.index, line.text);
+    // Unfinished lines stay visible as originals, never shift the remaining cues.
+    const translated = cues.map((cue, index) => ({ ...cue, text: lines.get(index) ?? "" }));
+    onProgress?.({ original: cues, translated, completed: lines.size, total: cues.length });
+    cursor = body.nextCursor;
+    retries = 0;
+    if (body.status !== "running") {
+      if (body.status === "failed") throw new ApiError(body.errorCode ?? "llm_failed", t("llmFailedError"));
+      if (lines.size !== cues.length) throw new ApiError("unknown", "Incomplete translation result");
+      const quota = await getMe(session);
+      await chrome.storage.local.remove(key);
+      return { cues: translated, quota };
+    }
+    await new Promise(resolve => setTimeout(resolve, 1500));
+  }
 }
 
 export function describeApiError(err: unknown): string {

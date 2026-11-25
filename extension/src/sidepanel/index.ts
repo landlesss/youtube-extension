@@ -1,6 +1,6 @@
 import { getVideoId, serializeCues } from "../lib/youtube";
 import { downloadTextFile } from "../lib/download";
-import { claimVideoAccess, getMe, getSession, translateAllCues } from "../lib/api";
+import { claimVideoAccess, getMe, getSession, pendingTranslation, translateAllCues } from "../lib/api";
 import { t } from "../lib/i18n";
 import { recordActionAndMaybeShowReviewPrompt } from "../lib/reviewPrompt";
 import { SubtitlePanel } from "../content/ui";
@@ -65,19 +65,30 @@ function ensurePanel(): SubtitlePanel {
       await navigator.clipboard.writeText(content);
       void notifyActionCompleted();
     },
-    onTranslate: async (track: CaptionTrack, targetLang: string) => {
+    onTranslate: async (track: CaptionTrack, targetLang: string, onProgress, isCurrent) => {
       const generation = selectionGeneration;
       const { videoId, session, quota } = await requireVideoAccess();
       ensurePanel().updateQuota(quota);
-      const cues = await getCleanCues(track);
-      const { cues: translated, quota: translateQuota } = await translateAllCues(
-        videoId,
-        cues,
-        track.languageCode,
-        targetLang,
-        session,
-      );
-      if (generation !== selectionGeneration) throw new Error("Video changed");
+      const pending = await pendingTranslation(videoId, session);
+      const cues = pending?.sourceLang === track.languageCode && pending.targetLang === targetLang
+        ? pending.cues : await getCleanCues(track);
+      let result;
+      try {
+        result = await translateAllCues(
+          videoId,
+          cues,
+          track.languageCode,
+          targetLang,
+          session,
+          onProgress,
+          () => generation === selectionGeneration && isCurrent(),
+        );
+      } finally {
+        const updatedQuota = await getMe(session).catch(() => null);
+        if (updatedQuota && generation === selectionGeneration && isCurrent()) ensurePanel().updateQuota(updatedQuota);
+      }
+      if (generation !== selectionGeneration || !isCurrent()) throw new Error("Video changed");
+      const { cues: translated, quota: translateQuota } = result;
       ensurePanel().updateQuota(translateQuota);
       void notifyActionCompleted();
       return { original: cues, translated };
@@ -113,7 +124,9 @@ async function loadTracksIfNeeded(): Promise<void> {
     if (tracks.length === 0) {
       p.renderEmpty();
     } else {
-      p.renderTracks(tracks, session, quota);
+      const pending = session ? await pendingTranslation(videoId, session).catch(() => null) : null;
+      if (generation !== loadGeneration || currentVideoId !== videoId) return;
+      p.renderTracks(tracks, session, quota, pending ?? undefined);
     }
   } catch {
     if (generation !== loadGeneration || currentVideoId !== videoId) return;

@@ -356,5 +356,8 @@
   },
   "langName_IS": {
     "message": "Islandsk"
+  },
+  "translationProgress": {
+    "message": "Translated $1 of $2 lines"
   }
 }
