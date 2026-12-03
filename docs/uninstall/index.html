@@ -13,9 +13,15 @@
 <label class="wide"><input type="radio" name="reason" value="other"><span><b aria-hidden="true">…</b><span data-copy="other">Something else</span><i aria-hidden="true"></i></span></label>
 </div></fieldset>
 <label class="field" for="comment"><span data-copy="commentLabel">Anything you’d like to add? <small>Optional</small></span><textarea id="comment" name="entry.440991757" rows="3" maxlength="4000" placeholder="What happened, or what would you change?"></textarea></label>
+<details class="extra-details"><summary data-copy="detailsLabel">Add details <small>Optional</small></summary>
+<label class="field" for="problem-step"><span data-copy="stepLabel">Where did the problem happen?</span><select id="problem-step">
+<option value="" data-copy="stepNone">Choose a step</option><option value="open" data-copy="stepOpen">Opening the panel</option><option value="subtitles" data-copy="stepSubtitles">Loading subtitles</option><option value="translation" data-copy="stepTranslation">Translating</option><option value="export" data-copy="stepExport">Downloading or copying</option><option value="other" data-copy="stepOther">Something else</option></select></label>
+<label class="field" for="translation-languages"><span data-copy="languagesLabel">Which languages were you translating between?</span><input id="translation-languages" maxlength="100" placeholder="For example: English → Czech" autocomplete="off"></label>
+</details>
+<label class="diagnostics"><input type="checkbox" id="include-diagnostics" checked><span data-copy="diagnosticsLabel">Include browser version, operating system, interface language and time zone to help us investigate.</span></label>
 <label class="field" for="email"><span data-copy="emailLabel">Email <small>Optional — only if you’d like a reply</small></span><input type="email" id="email" name="entry.1081135527" autocomplete="email" maxlength="254" placeholder="you@example.com"></label>
 <p id="form-error" role="alert" hidden></p><button class="submit" type="submit"><span data-copy="submit">Send feedback</span><span aria-hidden="true">↗</span></button>
-<p class="privacy-note" data-copy="note">Your answer is sent through Google Forms. Please don’t include passwords or other sensitive information.</p>
+<p class="privacy-note" data-copy="note">Your answer and submission time (from your device’s clock) are sent through Google Forms. Technical details are included only if the box above is checked. Please don’t include passwords or other sensitive information.</p>
 <noscript><p>Please describe your reason in the comment field. JavaScript is needed to include a selected reason.</p></noscript>
 </form><a class="skip" href="../" data-copy="skip">Skip and return to the website</a>
 <div class="signoff"><span>✦</span><p data-copy="thanks">Thanks for helping us get better.</p></div></main><footer><span>Subtitles for YouTube</span><span data-copy="footer">Honest feedback. A better experience.</span></footer><script src="feedback.js"></script></body></html>
