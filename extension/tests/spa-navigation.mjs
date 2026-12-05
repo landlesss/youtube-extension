@@ -16,6 +16,7 @@ const result = await build({
         renderVideoDetected() { events.push('loading'); }
         renderLoading() { events.push('loading'); }
         renderEmpty() { events.push('empty'); }
+        renderError() { events.push('error'); }
         renderTracks() { events.push('tracks'); }
       }` };
       if (args.path.endsWith('/youtube')) return { contents: `
@@ -80,3 +81,12 @@ listeners.message({ type: 'VIDEO_CHANGED', videoId: null, title: '' }, { tab: { 
 assert.equal(context.events.at(-1), 'empty');
 assert.equal(requests.length, 2);
 console.log('Side panel SPA navigation checks passed');
+
+// A native panel opened during navigation must recover when the content script is ready.
+listeners.message({type:'VIDEO_CHANGED',videoId:'C',title:'C'}, {tab:{id:5}});
+pending.shift()({error:'Could not establish connection. Receiving end does not exist.'});
+await flush();assert.equal(context.events.at(-1),'error');
+listeners.message({type:'CONTENT_READY',videoId:'C',title:'C'}, {tab:{id:5}});
+assert.equal(context.events.at(-1),'loading');
+pending.shift()({data:[{}]});await flush();assert.equal(context.events.at(-1),'tracks');
+console.log('Content readiness recovers a panel opened before content-script initialization');

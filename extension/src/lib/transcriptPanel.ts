@@ -1,4 +1,5 @@
 import type { CaptionTrack, Cue } from "../types";
+import { t } from "./i18n";
 import { fetchIsolatedTranscript } from "./isolatedTranscript";
 import { getVideoId } from "./youtube";
 
@@ -44,7 +45,12 @@ export async function fetchCuesFromPanel(track: CaptionTrack): Promise<Cue[]> {
   if (ready) return ready;
   const existing = pending.get(key);
   if (existing) return existing;
-  const request = fetchCaptionFile(track).catch(() => fetchTranscript(videoId)).catch(() => fetchIsolatedTranscript(videoId)).then(cues => {
+  const request = fetchCaptionFile(track).catch(async () => {
+    // The transcript endpoint/iframe follows YouTube's default caption track.
+    // Never label that text as another selected language when its file fails.
+    if (track.isDefault !== true) throw new Error(t("selectedTrackUnavailableError"));
+    return fetchTranscript(videoId).catch(() => fetchIsolatedTranscript(videoId));
+  }).then(cues => {
     if (cached.size >= 5) cached.delete(cached.keys().next().value!);
     cached.set(key, cues);
     return cues;

@@ -122,6 +122,7 @@ function createSearchableSelect(
   });
   input.addEventListener("blur", () => {
     setTimeout(() => {
+      if (input.matches(":focus")) return;
       input.value = selected?.label ?? "";
       list.classList.add("hidden");
     }, 0);
@@ -505,7 +506,7 @@ export class SubtitlePanel {
 
   }
 
-  private async loadTranscriptPreview(track: CaptionTrack): Promise<void> {
+  private async loadTranscriptPreview(track: CaptionTrack, cachedCues?: Cue[]): Promise<void> {
     const generation = ++this.previewGeneration;
     const container = this.shadow.querySelector<HTMLElement>(".transcript-list");
     this.originalCues = [];
@@ -515,7 +516,7 @@ export class SubtitlePanel {
     // translation run for the previous one.
     this.lastTranslation = null;
     try {
-      const cues = await this.callbacks.onLoadTranscript(track);
+      const cues = cachedCues ?? await this.callbacks.onLoadTranscript(track);
       if (generation !== this.previewGeneration) return;
       this.originalCues = cues;
       this.renderTranscriptList(cues);
@@ -597,6 +598,20 @@ export class SubtitlePanel {
     this.root.insertAdjacentHTML("beforeend", `<div class="empty">${t("noSubtitles")}</div>`);
   }
 
+  renderError(message: string, onRetry: () => void): void {
+    this.resetVideoState();
+    this.root.replaceChildren();
+    const text = document.createElement("div");
+    text.className = "empty";
+    text.setAttribute("role", "alert");
+    text.textContent = message;
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.textContent = t("retryButton");
+    retry.addEventListener("click", onRetry);
+    this.root.append(text, retry);
+  }
+
   renderTracks(tracks: CaptionTrack[], _session: Session | null, quota: Quota | null = null, pending?: { sourceLang: string; targetLang: string; cues: Cue[] }): void {
     this.resetVideoState();
     this.root.innerHTML = "";
@@ -608,6 +623,9 @@ export class SubtitlePanel {
     // Selection callbacks are registered before the translation controls.
     let cancelTranslationUI: (() => void) | undefined;
     let translating = false;
+    let downloading = false;
+    let copying = false;
+    let updateActionState: (() => void) | undefined;
     let translationRun = 0;
     let updateSameLanguageState: (() => void) | null = null;
     let updateTranslationStatusLine: (() => void) | null = null;
@@ -622,11 +640,12 @@ export class SubtitlePanel {
         translating = false;
         cancelTranslationUI?.();
         const track = tracks.find((tr) => tr.languageCode === value);
-        if (track) void this.loadTranscriptPreview(track);
+        if (track) void this.loadTranscriptPreview(track).finally(() => updateActionState?.());
+        updateActionState?.();
         updateSameLanguageState?.();
         updateTranslationStatusLine?.();
       },
-      pending?.sourceLang,
+      pending?.sourceLang ?? tracks.find(track => track.isDefault)?.languageCode,
     );
     langRow.append(langLabel, langSelect.element);
     this.root.appendChild(langRow);
@@ -645,7 +664,10 @@ export class SubtitlePanel {
     this.root.appendChild(transcriptList);
 
     const defaultTrack = tracks.find((tr) => tr.languageCode === langSelect.getValue()) ?? tracks[0];
-    const previewReady = defaultTrack ? this.loadTranscriptPreview(defaultTrack) : Promise.resolve();
+    const previewReady = defaultTrack
+      ? this.loadTranscriptPreview(defaultTrack, pending?.sourceLang === defaultTrack.languageCode ? pending.cues : undefined)
+      : Promise.resolve();
+    void previewReady.finally(() => updateActionState?.());
 
     const status = document.createElement("div");
     status.className = "status";
@@ -729,11 +751,12 @@ export class SubtitlePanel {
     targetLabel.textContent = t("targetLanguageLabel");
     const targetSelect = createSearchableSelect(
       TARGET_LANGUAGE_CODES.map((code) => ({ value: code, label: targetLanguageLabel(code) })),
-      () => {
+      (value) => {
         ++translationRun;
         translating = false;
         cancelTranslationUI?.();
-        this.setTranscriptPreview(this.originalCues);
+        const ready = this.lastTranslation?.targetLang === value ? this.lastTranslation : null;
+        this.setTranscriptPreview(ready ? toBilingualCues(this.originalCues, ready.translated) : this.originalCues);
         updateSameLanguageState?.();
         updateTranslationStatusLine?.();
       },
@@ -793,14 +816,20 @@ export class SubtitlePanel {
       const track = tracks.find((tr) => tr.languageCode === langSelect.getValue());
       const sameLanguage = !!track && track.languageCode.split("-")[0].toLowerCase() === targetSelect.getValue().toLowerCase();
       sameLanguageHint.classList.toggle("hidden", !sameLanguage);
-      translateSubmitBtn.disabled = sameLanguage || translating;
+      translateSubmitBtn.disabled = sameLanguage || translating || this.originalCues.length === 0;
     };
     cancelTranslationUI = () => {
-      downloadCell.disabled = copyCell.disabled = false;
       setBusy(translateSubmitBtn, false);
       status.textContent = "";
+      updateActionState?.();
     };
-    updateSameLanguageState();
+    updateActionState = () => {
+      const unavailable = translating || this.originalCues.length === 0;
+      downloadCell.disabled = unavailable || downloading;
+      copyCell.disabled = unavailable || copying;
+      updateSameLanguageState?.();
+    };
+    updateActionState();
 
     // Download/Copy use whichever cues are currently "active": the last
     // translation, as long as it still matches the selected target language
@@ -844,8 +873,9 @@ export class SubtitlePanel {
 
     downloadCell.addEventListener("click", async () => {
       const track = tracks.find((tr) => tr.languageCode === langSelect.getValue());
-      if (!track) return;
-      downloadCell.disabled = true;
+      if (!track || !activeCues().length || translating || downloading) return;
+      downloading = true;
+      updateActionState();
       setBusy(downloadCell, true);
       status.textContent = "";
       try {
@@ -853,13 +883,16 @@ export class SubtitlePanel {
       } catch (err) {
         status.textContent = describeApiError(err);
       } finally {
-        downloadCell.disabled = false;
+        downloading = false;
         setBusy(downloadCell, false);
+        updateActionState();
       }
     });
 
     copyCell.addEventListener("click", async () => {
-      copyCell.disabled = true;
+      if (!activeCues().length || translating || copying) return;
+      copying = true;
+      updateActionState();
       setBusy(copyCell, true);
       status.textContent = "";
       try {
@@ -871,18 +904,20 @@ export class SubtitlePanel {
       } catch (err) {
         status.textContent = describeApiError(err);
       } finally {
-        copyCell.disabled = false;
+        copying = false;
         setBusy(copyCell, false);
+        updateActionState();
       }
     });
 
     translateSubmitBtn.addEventListener("click", async () => {
       const track = tracks.find((tr) => tr.languageCode === langSelect.getValue());
-      if (!track || translating) return;
+      if (!track || translating || this.originalCues.length === 0) return;
       translating = true;
       const run = ++translationRun;
-      downloadCell.disabled = copyCell.disabled = true;
+      updateActionState();
       this.lastTranslation = null;
+      updateTranslationStatusLine();
       translateSubmitBtn.disabled = true;
       setBusy(translateSubmitBtn, true, t("translating"));
       status.textContent = "";
@@ -907,9 +942,8 @@ export class SubtitlePanel {
       } finally {
         if (run === translationRun && generation === this.previewGeneration) {
           translating = false;
-          downloadCell.disabled = copyCell.disabled = false;
           setBusy(translateSubmitBtn, false);
-          updateSameLanguageState?.();
+          updateActionState();
         }
       }
     });

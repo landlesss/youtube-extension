@@ -108,3 +108,7 @@ new MutationObserver(() => {
 document.addEventListener("yt-navigate-finish", mountPlayerButton);
 window.addEventListener("popstate", mountPlayerButton);
 mountPlayerButton();
+
+// The panel can open before document_idle has installed our message handlers.
+// Announce readiness even when a blocked player has no controls to mount.
+void chrome.runtime.sendMessage({ type: "CONTENT_READY", ...state() }).catch(() => {});

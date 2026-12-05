@@ -89,7 +89,7 @@ function ensurePanel(): SubtitlePanel {
       }
       if (generation !== selectionGeneration || !isCurrent()) throw new Error("Video changed");
       const { cues: translated, quota: translateQuota } = result;
-      ensurePanel().updateQuota(translateQuota);
+      if (translateQuota) ensurePanel().updateQuota(translateQuota);
       void notifyActionCompleted();
       return { original: cues, translated };
     },
@@ -128,9 +128,13 @@ async function loadTracksIfNeeded(): Promise<void> {
       if (generation !== loadGeneration || currentVideoId !== videoId) return;
       p.renderTracks(tracks, session, quota, pending ?? undefined);
     }
-  } catch {
+  } catch (error) {
     if (generation !== loadGeneration || currentVideoId !== videoId) return;
-    p.renderEmpty();
+    loadedVideoId = null;
+    p.renderError(error instanceof Error ? error.message : t("youtubeLoadError"), () => {
+      loadingGeneration = null;
+      void loadTracksIfNeeded();
+    });
   } finally {
     if (loadingGeneration === generation) loadingGeneration = null;
   }
@@ -180,9 +184,14 @@ async function refreshActiveTab(): Promise<void> {
 
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (sender.tab?.id !== activeTabId) return false;
-  if (message?.type === "VIDEO_CHANGED") {
+  if (message?.type === "VIDEO_CHANGED" || message?.type === "CONTENT_READY") {
     ++refreshGeneration;
+    if (message.type === "CONTENT_READY" && currentVideoId === message.videoId && loadedVideoId !== currentVideoId) {
+      ++loadGeneration;
+      loadingGeneration = null;
+    }
     selectVideo(activeTabId, message.videoId, message.title);
+    if (currentVideoId && loadedVideoId !== currentVideoId) void loadTracksIfNeeded();
   } else if (message?.type === "VIDEO_TIME" && message.videoId === currentVideoId) {
     ensurePanel().updatePlaybackTime(message.time);
   }

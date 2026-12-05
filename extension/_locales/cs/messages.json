@@ -359,5 +359,20 @@
   },
   "translationProgress": {
     "message": "Translated $1 of $2 lines"
+  },
+  "retryButton": {
+    "message": "Zkusit znovu"
+  },
+  "youtubeAccessError": {
+    "message": "YouTube omezil přístup k tomuto videu. Otevřete jej na YouTube, dokončete případné přihlášení nebo ověření a zkuste to znovu."
+  },
+  "youtubeUnavailableError": {
+    "message": "YouTube hlásí, že toto video není dostupné. Zkontrolujte, zda jej lze přehrát na YouTube, a zkuste to znovu."
+  },
+  "youtubeLoadError": {
+    "message": "Titulky z YouTube se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu."
+  },
+  "selectedTrackUnavailableError": {
+    "message": "Vybranou jazykovou stopu titulků se nepodařilo načíst. Zkuste výchozí jazyk titulků nebo video načtěte znovu."
   }
 }

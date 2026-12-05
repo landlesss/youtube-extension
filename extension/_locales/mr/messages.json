@@ -359,5 +359,20 @@
   },
   "translationProgress": {
     "message": "Translated $1 of $2 lines"
+  },
+  "retryButton": {
+    "message": "Try again"
+  },
+  "youtubeAccessError": {
+    "message": "YouTube has restricted access to this video. Open it on YouTube and complete any sign-in or verification requested, then try again."
+  },
+  "youtubeUnavailableError": {
+    "message": "YouTube reports that this video is unavailable. Check that it plays on YouTube, then try again."
+  },
+  "youtubeLoadError": {
+    "message": "Could not load subtitles from YouTube. Check your connection and try again."
+  },
+  "selectedTrackUnavailableError": {
+    "message": "The selected subtitle track could not be loaded. Try the default subtitle language or reload the video."
   }
 }

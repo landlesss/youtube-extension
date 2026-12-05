@@ -10,7 +10,7 @@ const context = vm.createContext({ URL, AbortSignal, location: { href: 'https://
   return { ok: true, json: async () => ({ actions: [{ transcriptSegmentRenderer: { startMs: '1000', endMs: '3500', snippet: { runs: [{ text: 'Hello' }, { text: ' world' }] } } }] }) };
 } });
 vm.runInContext(result.outputFiles[0].text, context);
-const [first, second] = await Promise.all([context.transcript.fetchCuesFromPanel({ languageCode: 'en' }), context.transcript.fetchCuesFromPanel({ languageCode: 'en' })]);
+const [first, second] = await Promise.all([context.transcript.fetchCuesFromPanel({ languageCode: 'en', isDefault: true }), context.transcript.fetchCuesFromPanel({ languageCode: 'en', isDefault: true })]);
 assert.equal(requests.length, 2, 'Concurrent loads share a single network request pair');
 assert.equal(first[0].text, 'Hello world');
 assert.equal(first[0].start, 1);

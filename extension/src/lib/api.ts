@@ -156,7 +156,7 @@ export async function translateAllCues(
   session: Session,
   onProgress?: (progress: TranslationProgress) => void,
   isCurrent: () => boolean = () => true,
-): Promise<{ cues: Cue[]; quota: Quota }> {
+): Promise<{ cues: Cue[]; quota: Quota | null }> {
   const key = jobKey(videoId, session);
   let job = await pendingTranslation(videoId, session);
   const matches = job && job.sourceLang === sourceLang && job.targetLang === targetLang &&
@@ -246,7 +246,9 @@ export async function translateAllCues(
     if (body.status !== "running") {
       if (body.status === "failed") throw new ApiError(body.errorCode ?? "llm_failed", t("llmFailedError"));
       if (lines.size !== cues.length) throw new ApiError("unknown", "Incomplete translation result");
-      const quota = await getMe(session);
+      // Quota reporting is secondary: never turn a completed translation into
+      // a failure merely because the counters endpoint is temporarily down.
+      const quota = await getMe(session).catch(() => null);
       await chrome.storage.local.remove(key);
       return { cues: translated, quota };
     }
