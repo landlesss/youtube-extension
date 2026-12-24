@@ -3,7 +3,7 @@
     "message": "Преузми титлове са YouTube-а"
   },
   "extDescription": {
-    "message": "Преузмите и преведите титлове са YouTube-а одмах. Подржава 60 језика."
+    "message": "Преузмите титлове са YouTube-а у формату SRT, VTT или TXT. Копирајте текст или га преведите на један од 60 језика."
   },
   "panelTitle": {
     "message": "Subtitles"

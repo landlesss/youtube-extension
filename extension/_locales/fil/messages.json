@@ -3,7 +3,7 @@
     "message": "I-download ang YouTube Subtitles"
   },
   "extDescription": {
-    "message": "I-download at isalin agad ang mga subtitle ng YouTube. Sumusuporta sa 60 wika."
+    "message": "I-download ang mga subtitle sa YouTube bilang SRT, VTT o TXT. Kopyahin ang transcript o isalin ito sa isa sa 60 wika."
   },
   "panelTitle": {
     "message": "Subtitles"

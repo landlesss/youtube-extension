@@ -3,7 +3,7 @@
     "message": "Laadi alla YouTube'i subtiitrid"
   },
   "extDescription": {
-    "message": "Laadi alla ja tõlgi YouTube'i subtiitreid koheselt. Toetab 60 keelt."
+    "message": "Laadi YouTube’i subtiitrid alla SRT-, VTT- või TXT-failina. Kopeeri tekst või tõlgi see ühte 60 keelest."
   },
   "panelTitle": {
     "message": "Subtitles"

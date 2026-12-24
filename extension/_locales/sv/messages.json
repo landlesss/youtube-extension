@@ -3,7 +3,7 @@
     "message": "Ladda ner YouTube-undertexter"
   },
   "extDescription": {
-    "message": "Ladda ner och översätt YouTube-undertexter direkt. Stöder 60 språk."
+    "message": "Ladda ner undertexter från YouTube som SRT, VTT eller TXT. Kopiera transkriptionen eller översätt den till ett av 60 språk."
   },
   "panelTitle": {
     "message": "Subtitles"

@@ -3,7 +3,7 @@
     "message": "Lataa YouTube-tekstitykset"
   },
   "extDescription": {
-    "message": "Lataa ja käännä YouTube-tekstityksiä heti. Tukee 60 kieltä."
+    "message": "Lataa YouTube-videon tekstitys SRT-, VTT- tai TXT-tiedostona. Kopioi teksti tai käännä se jollekin 60 kielestä."
   },
   "panelTitle": {
     "message": "Subtitles"

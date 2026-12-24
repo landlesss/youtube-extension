@@ -3,7 +3,7 @@
     "message": "YouTube 자막 다운로드"
   },
   "extDescription": {
-    "message": "YouTube 자막을 즉시 다운로드하고 번역하세요. 60개 언어 지원."
+    "message": "YouTube 자막을 SRT, VTT, TXT 파일로 다운로드하세요. 스크립트를 복사하거나 60개 언어 중 하나로 번역할 수 있습니다."
   },
   "panelTitle": {
     "message": "Subtitles"

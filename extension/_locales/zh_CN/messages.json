@@ -3,7 +3,7 @@
     "message": "下载 YouTube 字幕"
   },
   "extDescription": {
-    "message": "立即下载并翻译 YouTube 字幕。支持 60 种语言。"
+    "message": "将 YouTube 字幕下载为 SRT、VTT 或 TXT 文件。你还可以复制字幕文本，或从 60 种语言中选择一种进行翻译。"
   },
   "panelTitle": {
     "message": "Subtitles"

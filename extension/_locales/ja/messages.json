@@ -3,7 +3,7 @@
     "message": "YouTube字幕をダウンロード"
   },
   "extDescription": {
-    "message": "YouTube字幕を即座にダウンロードして翻訳。60言語に対応。"
+    "message": "YouTubeの字幕をSRT・VTT・TXT形式でダウンロード。字幕をもとにした文字起こしをコピーしたり、60言語から選んで翻訳したりできます。"
   },
   "panelTitle": {
     "message": "Subtitles"

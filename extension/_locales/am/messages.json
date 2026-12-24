@@ -3,7 +3,7 @@
     "message": "Download YouTube Subtitles"
   },
   "extDescription": {
-    "message": "የዩቱብ ንዑስ ጽሁፎችን ወዲያውኑ ያውርዱ እና ይተርጉሙ። 60 ቋንቋዎች ይደገፋሉ።"
+    "message": "የYouTube ንዑስ ጽሑፎችን በSRT፣ VTT ወይም TXT ቅርጸት ያውርዱ። ጽሑፉን ይቅዱ ወይም ከ60 ቋንቋዎች ወደ አንዱ ይተርጉሙ።"
   },
   "panelTitle": {
     "message": "Subtitles"

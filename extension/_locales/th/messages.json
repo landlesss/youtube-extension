@@ -3,7 +3,7 @@
     "message": "ดาวน์โหลดคำบรรยาย YouTube"
   },
   "extDescription": {
-    "message": "ดาวน์โหลดและแปลคำบรรยาย YouTube ได้ทันที รองรับ 60 ภาษา"
+    "message": "ดาวน์โหลดคำบรรยาย YouTube เป็นไฟล์ SRT, VTT หรือ TXT คัดลอกข้อความหรือแปลเป็นภาษาใดภาษาหนึ่งจาก 60 ภาษา"
   },
   "panelTitle": {
     "message": "Subtitles"

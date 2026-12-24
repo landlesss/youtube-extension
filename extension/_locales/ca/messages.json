@@ -3,7 +3,7 @@
     "message": "Descarregar subtítols de YouTube"
   },
   "extDescription": {
-    "message": "Descarrega i tradueix subtítols de YouTube a l'instant. Compatible amb 60 idiomes."
+    "message": "Descarrega els subtítols de YouTube en SRT, VTT o TXT. Copia la transcripció o tradueix-la a una de les 60 llengües."
   },
   "panelTitle": {
     "message": "Subtitles"
