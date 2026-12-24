@@ -14,7 +14,7 @@ export interface Cue {
 
 export type SubtitleFormat = "srt" | "vtt" | "txt";
 
-export type TranslationMode = "translation" | "bilingual";
+export type TranslationMode = "original" | "translation" | "bilingual";
 
 export interface Session {
   token: string;

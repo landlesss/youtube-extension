@@ -389,5 +389,25 @@
   },
   "selectedTrackUnavailableError": {
     "message": "Не удалось загрузить выбранный язык субтитров. Попробуйте язык по умолчанию или обновите видео."
+  },
+  "modeOriginal": {
+    "message": "Оригинал"
+  },
+  "exportContentLabel": {
+    "message": "Скачать / скопировать"
+  },
+  "originalActiveLine": {
+    "message": "Скачивание и копирование используют оригинальные субтитры"
+  },
+  "bilingualActiveLine": {
+    "message": "Скачивание и копирование: оригинал + перевод на $LANG$",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationExportNotReady": {
+    "message": "Доступно после завершения перевода"
   }
 }

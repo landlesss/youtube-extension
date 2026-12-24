@@ -80,13 +80,14 @@ try{
   await panel.locator('.translate-panel .searchable-select-item').filter({hasText:'Czech'}).click();
   await panel.locator('.translate-panel > button').click();
   await panel.locator('.status').filter({hasText:'1 of 3'}).waitFor({timeout:10000});
-  assert.equal(await panel.locator('.icon-cell').nth(1).isDisabled(),true);
+  assert.equal(await panel.locator('.icon-cell').nth(1).isDisabled(),false);
+  assert.equal(await panel.locator('[data-export-mode=translation]').isDisabled(),true);
   assert.match(await panel.locator('.transcript-list').innerText(),/Děkujeme/);
-  pass('First Czech line arrives out of order; full export stays disabled');
+  pass('First Czech line arrives out of order; translated export stays disabled, original remains available');
   await panel.close();panel=await browser.newPage();await panel.goto(panelUrl);
   await panel.waitForFunction(()=>{
    const root=document.querySelector('#yt-subs-downloader-host')?.shadowRoot;
-   return root?.querySelectorAll('.transcript-line-translation').length===3&&!root.querySelectorAll('.icon-cell')[1].disabled;
+   return root?.querySelectorAll('.transcript-line-translation').length===3&&!root.querySelector('.translate-panel > button').disabled;
   },{},{timeout:20000});
   assert.equal(submitCount,1);pass('Reopening resumes the same Czech translation without a second POST');
   const download=panel.waitForEvent('download');await panel.locator('.icon-cell').nth(1).click();
@@ -103,7 +104,7 @@ try{
   await go('czechSource');await panel.locator('.transcript-row').first().waitFor({timeout:10000});
   await panel.locator('.translate-panel > button').click();
   await panel.waitForFunction(()=>{
-   const root=document.querySelector('#yt-subs-downloader-host')?.shadowRoot;return root?.querySelectorAll('.transcript-line-translation').length===3&&!root.querySelectorAll('.icon-cell')[1].disabled;
+   const root=document.querySelector('#yt-subs-downloader-host')?.shadowRoot;return root?.querySelectorAll('.transcript-line-translation').length===3&&!root.querySelector('.translate-panel > button').disabled;
   },{},{timeout:20000});
   assert.match(await panel.locator('.transcript-list').innerText(),/Hello and welcome/);pass('Czech source subtitles translate to English through the full extension');
   await panel.screenshot({path:path.join(output,'after.png')});

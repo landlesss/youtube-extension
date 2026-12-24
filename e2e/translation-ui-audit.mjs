@@ -30,7 +30,7 @@ try {
  });
  await page.locator('.icon-cell').nth(1).click();await page.locator('.translate-panel > button').click();
  await page.evaluate(()=>window.downloadDone());await page.waitForTimeout(100);
- record('Earlier download completion cannot enable exports during a new translation',await page.locator('.icon-cell').nth(1).isDisabled());
+ record('Original remains available during translation; translated export remains blocked',!await page.locator('.icon-cell').nth(1).isDisabled()&&await page.locator('[data-export-mode=translation]').isDisabled());
  await mkdir('/tmp/translation-audit',{recursive:true});await writeFile('/tmp/translation-audit/ui.json',JSON.stringify(findings,null,2));
 } finally {await browser.close();}
 if(findings.some(f=>!f.passed))process.exitCode=2;

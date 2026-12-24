@@ -252,7 +252,7 @@ export class SubtitlePanel {
       button:disabled { opacity: 0.5; cursor: default; }
       button.secondary { background: #272727; color: #f1f1f1; }
       .btn-row { display: flex; gap: 8px; }
-      .btn-row button { width: auto; flex: 1; margin-top: 6px; }
+      .btn-row button { width: auto; flex: 1; min-width: 0; margin-top: 6px; padding: 8px 6px; font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
       .icon-grid { display: flex; gap: 6px; margin-top: 10px; }
       .icon-cell {
         flex: 1;
@@ -734,9 +734,7 @@ export class SubtitlePanel {
     iconGrid.append(formatCell, downloadCell, copyCell, translateCell);
     this.root.appendChild(iconGrid);
 
-    // Persistent reminder of what Download/Copy currently act on, since that
-    // now silently follows the last translation instead of always being the
-    // original — visible regardless of whether the translate panel is open.
+    // Keep the chosen export content clear, including while translation settings are closed.
     const translationStatusLine = document.createElement("div");
     translationStatusLine.className = "quota-line hidden";
     this.root.appendChild(translationStatusLine);
@@ -766,32 +764,59 @@ export class SubtitlePanel {
     translatePanel.appendChild(targetRow);
 
     const modeRow = document.createElement("div");
-    modeRow.className = "row";
+    modeRow.className = "row export-mode-row";
     const modeLabel = document.createElement("label");
-    modeLabel.textContent = t("modeLabel");
+    modeLabel.textContent = t("exportContentLabel");
     const modeToggle = document.createElement("div");
     modeToggle.className = "btn-row";
+    const modeOriginalBtn = document.createElement("button");
+    modeOriginalBtn.type = "button";
+    modeOriginalBtn.dataset.exportMode = "original";
+    modeOriginalBtn.textContent = t("modeOriginal");
     const modeTranslationBtn = document.createElement("button");
     modeTranslationBtn.type = "button";
+    modeTranslationBtn.dataset.exportMode = "translation";
     modeTranslationBtn.textContent = t("modeTranslationOnly");
     const modeBilingualBtn = document.createElement("button");
     modeBilingualBtn.type = "button";
+    modeBilingualBtn.dataset.exportMode = "bilingual";
     modeBilingualBtn.textContent = t("modeBilingual");
-    modeToggle.append(modeTranslationBtn, modeBilingualBtn);
+    modeToggle.append(modeOriginalBtn, modeTranslationBtn, modeBilingualBtn);
     modeRow.append(modeLabel, modeToggle);
-    translatePanel.appendChild(modeRow);
+    // Export selection stays visible even when translation settings are closed.
+    this.root.insertBefore(modeRow, iconGrid);
 
-    let mode: TranslationMode = "translation";
+    let mode: TranslationMode = "original";
+    let exportSelectionVersion = 0;
+    let originalChosenExplicitly = false;
     const updateModeButtons = () => {
-      modeTranslationBtn.classList.toggle("secondary", mode !== "translation");
-      modeBilingualBtn.classList.toggle("secondary", mode !== "bilingual");
+      const ready = !translating && this.lastTranslation?.targetLang === targetSelect.getValue();
+      for (const button of [modeOriginalBtn, modeTranslationBtn, modeBilingualBtn]) {
+        const selected = button.dataset.exportMode === mode;
+        button.classList.toggle("secondary", !selected);
+        button.setAttribute("aria-pressed", String(selected));
+      }
+      modeTranslationBtn.disabled = !ready;
+      modeBilingualBtn.disabled = !ready;
+      modeTranslationBtn.title = modeBilingualBtn.title = ready ? "" : t("translationExportNotReady");
     };
     updateModeButtons();
+    modeOriginalBtn.addEventListener("click", () => {
+      ++exportSelectionVersion;
+      originalChosenExplicitly = true;
+      mode = "original";
+      updateModeButtons();
+      updateTranslationStatusLine?.();
+    });
     modeTranslationBtn.addEventListener("click", () => {
+      ++exportSelectionVersion;
+      originalChosenExplicitly = false;
       mode = "translation";
       updateModeButtons();
     });
     modeBilingualBtn.addEventListener("click", () => {
+      ++exportSelectionVersion;
+      originalChosenExplicitly = false;
       mode = "bilingual";
       updateModeButtons();
     });
@@ -824,19 +849,18 @@ export class SubtitlePanel {
       updateActionState?.();
     };
     updateActionState = () => {
-      const unavailable = translating || this.originalCues.length === 0;
+      const unavailable = this.originalCues.length === 0 || (mode !== "original" && translating);
       downloadCell.disabled = unavailable || downloading;
       copyCell.disabled = unavailable || copying;
       updateSameLanguageState?.();
+      updateModeButtons();
     };
     updateActionState();
 
-    // Download/Copy use whichever cues are currently "active": the last
-    // translation, as long as it still matches the selected target language
-    // (switching target language invalidates it without needing to null it
-    // out), combined per the current mode toggle — or the plain original
-    // text if no matching translation exists yet.
+    // Original export always uses the untouched source cues. Translation and
+    // bilingual exports require the completed result for the chosen language.
     const activeCues = (): Cue[] => {
+      if (mode === "original") return this.originalCues;
       if (this.lastTranslation && this.lastTranslation.targetLang === targetSelect.getValue()) {
         return mode === "bilingual"
           ? toBilingualCues(this.originalCues, this.lastTranslation.translated)
@@ -845,6 +869,7 @@ export class SubtitlePanel {
       return this.originalCues;
     };
     const activeSuffix = (track: CaptionTrack): string => {
+      if (mode === "original") return track.languageCode;
       if (this.lastTranslation && this.lastTranslation.targetLang === targetSelect.getValue()) {
         const targetLang = targetSelect.getValue().toLowerCase();
         return mode === "bilingual" ? `${track.languageCode}-${targetLang}.bilingual` : targetLang;
@@ -852,14 +877,14 @@ export class SubtitlePanel {
       return track.languageCode;
     };
     updateTranslationStatusLine = () => {
-      const active = this.lastTranslation && this.lastTranslation.targetLang === targetSelect.getValue();
-      if (!active) {
-        translationStatusLine.classList.add("hidden");
-        return;
-      }
+      const available = this.lastTranslation?.targetLang === targetSelect.getValue();
+      if (!available) mode = "original";
       const langLabel = targetLanguageLabel(targetSelect.getValue());
-      translationStatusLine.textContent = t("translationActiveLine", langLabel);
+      translationStatusLine.textContent = mode === "original"
+        ? t("originalActiveLine")
+        : t(mode === "bilingual" ? "bilingualActiveLine" : "translationActiveLine", langLabel);
       translationStatusLine.classList.remove("hidden");
+      updateActionState?.();
     };
     updateTranslationStatusLine();
     modeTranslationBtn.addEventListener("click", () => updateTranslationStatusLine?.());
@@ -873,7 +898,7 @@ export class SubtitlePanel {
 
     downloadCell.addEventListener("click", async () => {
       const track = tracks.find((tr) => tr.languageCode === langSelect.getValue());
-      if (!track || !activeCues().length || translating || downloading) return;
+      if (!track || !activeCues().length || (translating && mode !== "original") || downloading) return;
       downloading = true;
       updateActionState();
       setBusy(downloadCell, true);
@@ -890,7 +915,7 @@ export class SubtitlePanel {
     });
 
     copyCell.addEventListener("click", async () => {
-      if (!activeCues().length || translating || copying) return;
+      if (!activeCues().length || (translating && mode !== "original") || copying) return;
       copying = true;
       updateActionState();
       setBusy(copyCell, true);
@@ -913,6 +938,9 @@ export class SubtitlePanel {
     translateSubmitBtn.addEventListener("click", async () => {
       const track = tracks.find((tr) => tr.languageCode === langSelect.getValue());
       if (!track || translating || this.originalCues.length === 0) return;
+      const preferredMode: TranslationMode = mode === "bilingual" ? "bilingual"
+        : mode === "original" && originalChosenExplicitly ? "original" : "translation";
+      const selectionVersion = exportSelectionVersion;
       translating = true;
       const run = ++translationRun;
       updateActionState();
@@ -933,6 +961,9 @@ export class SubtitlePanel {
         status.textContent = "";
         this.originalCues = original;
         this.lastTranslation = { targetLang, translated };
+        // Keep a deliberate Original choice made during this job. Otherwise
+        // retain the familiar post-translation download behavior.
+        if (selectionVersion === exportSelectionVersion) mode = preferredMode;
         // The live preview always shows original+translation together once a
         // translation exists, regardless of what Download/Copy will produce.
         this.setTranscriptPreview(toBilingualCues(original, translated));

@@ -60,7 +60,7 @@ page=await context.newPage();await page.goto(panelUrl);
 await page.locator('.transcript-line-translation').first().waitFor({timeout:180000});
 await page.waitForFunction(()=>{
  const s=document.querySelector('#yt-subs-downloader-host')?.shadowRoot;
- return s?.querySelector('.quota-line:not(.hidden)')&&s?.querySelector('.transcript-line-translation')&&!s.querySelectorAll('.icon-cell')[1].disabled;
+ return s?.querySelector('.quota-line:not(.hidden)')&&s?.querySelector('.transcript-line-translation')&&!s.querySelector('.translate-panel > button').disabled;
 },{},{timeout:180000});
 assert.equal(posts,1);
 assert.equal(await page.locator('.transcript-row').count(),rowCount);
@@ -70,7 +70,7 @@ const translatedDownload=page.waitForEvent('download');await exportButtons().nth
 const translated=await translatedDownload;await translated.saveAs(path.join(output,'translated.srt'));
 const text=await fs.readFile(path.join(output,'translated.srt'),'utf8');assert.match(text,/[а-яё]/i);assert.equal((text.match(/-->/g)||[]).length,rowCount);
 pass('Full translated SRT downloaded with every original timestamp');
-await page.locator('.btn-row button').filter({hasText:/Original/}).click();
+await page.locator('[data-export-mode=bilingual]').click();
 const bilingualDownload=page.waitForEvent('download');await exportButtons().nth(1).click();
 const bilingual=await bilingualDownload;await bilingual.saveAs(path.join(output,'bilingual.srt'));
 const bilingualText=await fs.readFile(path.join(output,'bilingual.srt'),'utf8');assert.match(bilingualText,/[а-яё]/i);assert.ok(bilingualText.includes(originalText.split('\n').find(line=>/[a-z]{3}/i.test(line))));

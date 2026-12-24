@@ -374,5 +374,25 @@
   },
   "selectedTrackUnavailableError": {
     "message": "The selected subtitle track could not be loaded. Try the default subtitle language or reload the video."
+  },
+  "modeOriginal": {
+    "message": "मूळ"
+  },
+  "exportContentLabel": {
+    "message": "Download / Copy"
+  },
+  "originalActiveLine": {
+    "message": "Download / Copy: मूळ"
+  },
+  "bilingualActiveLine": {
+    "message": "Download / Copy: Original + translation ($LANG$)",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationExportNotReady": {
+    "message": "Available when the translation is complete"
   }
 }

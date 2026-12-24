@@ -73,23 +73,35 @@ try{
   await panel.evaluate(`(()=>{const input=auditRoot.querySelector('.translate-panel input');input.focus();input.value=${JSON.stringify(label)};input.dispatchEvent(new Event('input',{bubbles:true}));const item=[...auditRoot.querySelectorAll('.translate-panel .searchable-select-item')].find(item=>item.textContent===${JSON.stringify(label)});if(!item)throw new Error('Language missing');item.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));})()`);
  };
  const start=()=>panel.evaluate('auditRoot.querySelector(".translate-panel > button").click()');
- const complete=()=>panel.wait('auditRoot.querySelectorAll(".transcript-line-translation").length===auditRoot.querySelectorAll(".transcript-row").length&&!auditRoot.querySelectorAll(".icon-cell")[1].disabled');
+ const complete=()=>panel.wait('auditRoot.querySelectorAll(".transcript-line-translation").length===auditRoot.querySelectorAll(".transcript-row").length&&!auditRoot.querySelector(".translate-panel > button").disabled');
  const go=async(video,nextMode='ok')=>{
   mode=nextMode;quotaDown=false;await panel.evaluate('globalThis.auditOldList=auditRoot.querySelector(".transcript-list")');await yt.goto(`https://www.youtube.com/watch?v=${video}`);
   await panel.wait('auditRoot.querySelector(".transcript-list")!==globalThis.auditOldList&&auditRoot.querySelectorAll(".transcript-row").length>0');
  };
- await pick('Czech');const before=postCount;await start();await start();
- await panel.wait('auditRoot.querySelector(".status").textContent.includes("1 of 3")');
- assert.equal(postCount,before+1);assert.equal(await panel.evaluate('auditRoot.querySelectorAll(".icon-cell")[1].disabled'),true);pass('Repeated click starts one job; partial translation cannot be exported');
- await complete();pass('Czech translation completes in the native private-window side panel');
- await pick('German');await pick('Czech');assert.equal(await panel.evaluate('auditRoot.querySelectorAll(".transcript-line-translation").length'),3);pass('Language round trip restores the completed Czech preview');
  const downloadDir=path.join(out,'downloads');await mkdir(downloadDir,{recursive:true});await harness.cdp.send('Browser.setDownloadBehavior',{behavior:'allowAndName',downloadPath:downloadDir,eventsEnabled:true});
  let downloadId;harness.cdp.on('Browser.downloadWillBegin',event=>downloadId=event.guid);
+ const originalDownload=async()=>{
+  downloadId=null;await panel.evaluate('auditRoot.querySelectorAll(".icon-cell")[1].click()');
+  for(let attempt=0;attempt<50&&!downloadId;attempt++)await yt.waitForTimeout(100);
+  assert.ok(downloadId);let text;
+  for(let attempt=0;attempt<50;attempt++){try{text=await readFile(path.join(downloadDir,downloadId),'utf8');if(text.trim())break;}catch{}await yt.waitForTimeout(100);}
+  assert.match(text,/Original line 0/);assert.doesNotMatch(text,/Český/);assert.equal((text.match(/-->/g)||[]).length,3);
+ };
+ await originalDownload();assert.equal(postCount,0);pass('Original SRT downloads before translation without starting a job');
+ await pick('Czech');const before=postCount;await start();await start();
+ await panel.wait('auditRoot.querySelector(".status").textContent.includes("1 of 3")');
+ assert.equal(postCount,before+1);assert.equal(await panel.evaluate('auditRoot.querySelectorAll(".icon-cell")[1].disabled'),false);assert.equal(await panel.evaluate('auditRoot.querySelector("[data-export-mode=translation]").disabled'),true);pass('Repeated click starts one job; original export remains available, partial translation cannot be exported');
+ await originalDownload();pass('Original SRT remains available while Czech translation is running');
+ await complete();pass('Czech translation completes in the native private-window side panel');
+ await pick('German');await pick('Czech');assert.equal(await panel.evaluate('auditRoot.querySelectorAll(".transcript-line-translation").length'),3);pass('Language round trip restores the completed Czech preview');
+ await panel.evaluate('auditRoot.querySelector("[data-export-mode=translation]").click()');
  await panel.evaluate('auditRoot.querySelectorAll(".icon-cell")[1].click()');
  for(let attempt=0;attempt<50&&!downloadId;attempt++)await yt.waitForTimeout(100);
  assert.ok(downloadId);let file;
  for(let attempt=0;attempt<50;attempt++){try{file=await readFile(path.join(downloadDir,downloadId),'utf8');if(file.includes('Český'))break;}catch{}await yt.waitForTimeout(100);}
  assert.equal((file.match(/-->/g)||[]).length,3);assert.ok(file.indexOf('řádek 0')<file.indexOf('řádek 2'));pass('Actual private-window SRT download preserves order and timestamps');
+ await panel.evaluate('auditRoot.querySelector("[data-export-mode=original]").click()');await originalDownload();pass('Original SRT remains unchanged after translation');
+ await panel.evaluate('auditRoot.querySelector("[data-export-mode=translation]").click()');
  for(const format of ['vtt','txt']) {
   await panel.evaluate(`(()=>{const select=auditRoot.querySelector('.format-select-overlay');select.value='${format}';select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   downloadId=null;await panel.evaluate('auditRoot.querySelectorAll(".icon-cell")[1].click()');

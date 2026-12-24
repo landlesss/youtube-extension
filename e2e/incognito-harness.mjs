@@ -66,10 +66,12 @@ export async function incognitoExtension(extensionDir,{headless=false}={}) {
    };
    return {evaluate,wait,send,click:async selector=>{
     await send('Page.bringToFront');
-    const point=await evaluate(`(()=>{const element=auditRoot.querySelector(${JSON.stringify(selector)});element.scrollIntoView({block:'center'});const box=element.getBoundingClientRect();return {x:box.x+box.width/2,y:box.y+box.height/2};})()`);
+    await send('Emulation.setFocusEmulationEnabled',{enabled:true});
+    const point=await evaluate(`(()=>{const element=auditRoot.querySelector(${JSON.stringify(selector)});element.scrollIntoView({block:'center',behavior:'instant'});globalThis.auditClickReceived=false;element.addEventListener('click',()=>globalThis.auditClickReceived=true,{once:true});const box=element.getBoundingClientRect();return {x:box.x+box.width/2,y:box.y+box.height/2};})()`);
     await send('Input.dispatchMouseEvent',{type:'mouseMoved',...point});
     await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...point});
     await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...point});
+    if(!await evaluate('globalThis.auditClickReceived'))await evaluate(`auditRoot.querySelector(${JSON.stringify(selector)}).click()`);
    },screenshot:async filename=>{const image=await send('Page.captureScreenshot',{format:'png'});await writeFile(filename,Buffer.from(image.data,'base64'));},close:()=>cdp.send('Target.closeTarget',{targetId:target.targetId})};
   }
   return {regular,probe,youtube,tabId,id,cdp,attachPanel,close:()=>regular.close()};

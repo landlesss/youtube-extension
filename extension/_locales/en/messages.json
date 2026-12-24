@@ -389,5 +389,25 @@
   },
   "selectedTrackUnavailableError": {
     "message": "The selected subtitle track could not be loaded. Try the default subtitle language or reload the video."
+  },
+  "modeOriginal": {
+    "message": "Original"
+  },
+  "exportContentLabel": {
+    "message": "Download / Copy"
+  },
+  "originalActiveLine": {
+    "message": "Download & Copy will use the original subtitles"
+  },
+  "bilingualActiveLine": {
+    "message": "Download & Copy will use original + $LANG$ translation",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationExportNotReady": {
+    "message": "Available when the translation is complete"
   }
 }

@@ -374,5 +374,25 @@
   },
   "selectedTrackUnavailableError": {
     "message": "Vybranou jazykovou stopu titulků se nepodařilo načíst. Zkuste výchozí jazyk titulků nebo video načtěte znovu."
+  },
+  "modeOriginal": {
+    "message": "Originál"
+  },
+  "exportContentLabel": {
+    "message": "Stáhnout / Kopírovat"
+  },
+  "originalActiveLine": {
+    "message": "Stahování a kopírování použije původní titulky"
+  },
+  "bilingualActiveLine": {
+    "message": "Stahování a kopírování: originál + překlad do jazyka $LANG$",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "translationExportNotReady": {
+    "message": "Dostupné po dokončení překladu"
   }
 }
